@@ -400,7 +400,11 @@
       var r = await Promise.all([sb.from('students').select('*').eq('active', true), sb.from('enrollments').select('*').eq('month', ms), sb.from('sessions').select('*').gte('session_date', ms).lt('session_date', nx).order('session_date')]);
       for (var i = 0; i < 3; i++)if (!ok(r[i])) return;
       S.st = r[0].data; S.se = r[2].data; S.en = {}; r[1].data.forEach(function (e) {S.en[e.student_id] = e});
-      var miss = S.st.filter(function (u) {return !S.en[u.id] && u.created_at.slice(0, 7) <= ms.slice(0, 7)}).map(function (u) {return {month: ms, student_id: u.id, enrolled: true, paid: false}});
+      var rp = await sb.from('enrollments').select('student_id,enrolled,month').lt('month', ms).order('month', {ascending: false}).limit(1000);
+      if (!ok(rp)) return;
+      var prev = {};
+      rp.data.forEach(function (x) {if (!(x.student_id in prev)) prev[x.student_id] = x.enrolled});
+      var miss = S.st.filter(function (u) {return !S.en[u.id] && u.created_at.slice(0, 7) <= ms.slice(0, 7)}).map(function (u) {return {month: ms, student_id: u.id, enrolled: (u.id in prev) ? prev[u.id] : true, paid: false}});
       if (miss.length) {var ri = await sb.from('enrollments').upsert(miss, {onConflict: 'month,student_id', ignoreDuplicates: true}); if (!ok(ri)) return; miss.forEach(function (e) {S.en[e.student_id] = e})}
       S.at = {}; var ids = S.se.map(function (s) {return s.id});
       if (ids.length) {var ra = await sb.from('attendance').select('*').in('session_id', ids); if (!ok(ra)) return; ra.data.forEach(function (a) {S.at[a.session_id + '|' + a.student_id] = a.status})}
@@ -444,7 +448,7 @@
       }
       else if (a == 'ed') {ed = id; render(); var ei = $('en'); if (ei) ei.focus()}
       else if (a == 'ec') {ed = null; render()}
-      else if (a == 'es') {var nm = $('en').value.trim(); if (!nm) {$('en').focus(); return} if (ok(await sb.from('students').update({name: nm, guardian_phone: $('ep').value.trim()}).eq('id', id))) {ed = null; load()}}
+      else if (a == 'es') {var nm = $('en').value.trim(); if (!nm) {$('en').focus(); return } if (ok(await sb.from('students').update({name: nm, guardian_phone: $('ep').value.trim()}).eq('id', id))) {ed = null; load()} }
       else if (a == 'x') {if (pend == id) {pend = null; if (ok(await sb.from('students').update({active: false}).eq('id', id))) load()} else {pend = id; render(); setTimeout(function () {if (pend == id) {pend = null; render()} }, 3500)} }
     });
     $('sp').addEventListener('click', async function (e) {

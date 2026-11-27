@@ -386,7 +386,7 @@
     var SUPABASE_URL = 'https://hjneakiolcovvjhvosmw.supabase.co', SUPABASE_KEY = 'sb_publishable_EHqhiQRwzTR1AMSVCygntw_pepD5zkN';
     var MN = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
     var DN = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
-    var now = new Date(), Y = now.getFullYear(), M = now.getMonth(), S = {st: [], en: {}, se: [], at: {}}, pend = null, sb;
+    var now = new Date(), Y = now.getFullYear(), M = now.getMonth(), S = {st: [], en: {}, se: [], at: {}}, pend = null, ed = null, sb;
     function $(i) {return document.getElementById(i)}
     function pad(n) {return String(n).padStart(2, '0')}
     function iso(d) {return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())}
@@ -417,10 +417,10 @@
       list.filter(function (u) {return !q || u.name.indexOf(q) > -1}).forEach(function (u) {
         var e = S.en[u.id], ph = u.guardian_phone || '', wa = 'https://wa.me/20' + ph.replace(/^0/, '').replace(/\D/g, '');
         if (!e.enrolled && !sep) {sep = 1; out += '<div class="sep">غير مشتركين هذا الشهر</div>'}
-        out += '<div class="stu' + (e.enrolled ? '' : ' off') + '"><div class="top"><div><div class="nm">' + esc(u.name) + '</div>' + (ph ? '<div class="ph"><span dir="ltr">' + esc(ph) + '</span><a href="tel:' + esc(ph) + '">اتصال</a><a href="' + wa + '" target="_blank" rel="noopener">واتساب</a></div>' : '') + '</div>'
+        out += '<div class="stu' + (e.enrolled ? '' : ' off') + '"><div class="top"><div>' + (ed == u.id ? '<div class="row"><input type="text" id="en" value="' + esc(u.name) + '"><input type="text" id="ep" dir="ltr" inputmode="tel" placeholder="رقم ولي الأمر" value="' + esc(ph) + '"><button class="btn" data-a="es" data-id="' + u.id + '">حفظ</button><button class="btn ghost" data-a="ec" data-id="' + u.id + '">إلغاء</button></div>' : '<div class="nm">' + esc(u.name) + '</div>' + (ph ? '<div class="ph"><span dir="ltr">' + esc(ph) + '</span><a href="tel:' + esc(ph) + '">اتصال</a><a href="' + wa + '" target="_blank" rel="noopener">واتساب</a></div>' : '<div class="ph">لا يوجد رقم</div>')) + '</div>'
           + '<div class="row"><button class="chip" role="switch" aria-checked="' + e.enrolled + '" data-a="e" data-id="' + u.id + '">مشترك</button>' + (e.enrolled ? '<button class="chip" role="switch" aria-checked="' + e.paid + '" data-a="p" data-id="' + u.id + '">دفع</button>' : '') + '</div></div>';
         if (e.enrolled) {out += '<div class="days">'; act.forEach(function (s) {var d = dt(s.session_date), v = S.at[s.id + '|' + u.id] || ''; out += '<button class="d ' + v + '" data-a="d" data-id="' + u.id + '" data-s="' + s.id + '" aria-label="' + DN[d.getDay()] + ' ' + d.getDate() + '"><small>' + DN[d.getDay()] + '</small><b>' + d.getDate() + '</b><i>' + (v == 'P' ? '✓' : v == 'A' ? '✗' : '') + '</i></button>'}); out += '</div>'}
-        out += '<button class="del' + (pend == u.id ? ' sure' : '') + '" data-a="x" data-id="' + u.id + '">' + (pend == u.id ? 'اضغط مرة أخرى للتأكيد (الطالب يُخفى ولا تُحذف بياناته)' : 'إخفاء الطالب') + '</button></div>'
+        out += '<button class="del" data-a="ed" data-id="' + u.id + '">تعديل الاسم والرقم</button> <button class="del' + (pend == u.id ? ' sure' : '') + '" data-a="x" data-id="' + u.id + '">' + (pend == u.id ? 'اضغط مرة أخرى للتأكيد (الطالب يُخفى ولا تُحذف بياناته)' : 'إخفاء الطالب') + '</button></div>'
       });
       $('list').innerHTML = out || '<div class="empty">لا يوجد طلاب. أضف طالبًا من زر «+ طالب».</div>';
     }
@@ -442,6 +442,9 @@
         var k = b.dataset.s + '|' + id, v = S.at[k] == 'P' ? 'A' : 'P'; S.at[k] = v; render();
         if (!ok(await sb.from('attendance').upsert({session_id: b.dataset.s, student_id: id, status: v, updated_at: new Date().toISOString()}, {onConflict: 'session_id,student_id'}))) load()
       }
+      else if (a == 'ed') {ed = id; render(); var ei = $('en'); if (ei) ei.focus()}
+      else if (a == 'ec') {ed = null; render()}
+      else if (a == 'es') {var nm = $('en').value.trim(); if (!nm) {$('en').focus(); return} if (ok(await sb.from('students').update({name: nm, guardian_phone: $('ep').value.trim()}).eq('id', id))) {ed = null; load()}}
       else if (a == 'x') {if (pend == id) {pend = null; if (ok(await sb.from('students').update({active: false}).eq('id', id))) load()} else {pend = id; render(); setTimeout(function () {if (pend == id) {pend = null; render()} }, 3500)} }
     });
     $('sp').addEventListener('click', async function (e) {
